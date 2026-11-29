@@ -319,35 +319,43 @@
   gap: 6px;
 }
 
+.heatmap-panel .panel-heading {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
 .heatmap-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
 }
 
-.heatmap-legend span {
+.heatmap-completion-legend,
+.heatmap-legend-frozen {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.heatmap-legend span::before {
+.heatmap-scale {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.heatmap-scale-step {
   width: 10px;
   height: 10px;
   border-radius: 3px;
-  background: var(--teal);
+  border: 1px solid var(--heatmap-stroke);
+}
+
+.heatmap-legend-frozen::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #73b1ce;
   content: "";
-}
-
-.heatmap-legend .heatmap-legend-habits::before {
-  background: var(--coral);
-}
-
-.heatmap-legend .heatmap-legend-frozen::before { width: 6px; height: 6px; border-radius: 50%; background: #73b1ce; }
-
-.heatmap-legend .heatmap-legend-perfect::before {
-  background: #e6b94f;
 }
 
 .heatmap-grid {
@@ -429,46 +437,31 @@
   border-radius: 4px;
 }
 
-.heatmap-cell {
-  --heatmap-task-ink: rgb(var(--accent-rgb));
-  --heatmap-task-regular-fill: color-mix(in srgb, var(--heatmap-task-ink) calc(var(--task-alpha) * 100%), #111816);
-  --heatmap-task-fill: var(--heatmap-task-regular-fill);
-  --heatmap-habit-fill: rgba(217, 100, 74, var(--habit-alpha));
-  background:
-    linear-gradient(180deg, var(--heatmap-task-fill) 0 50%, var(--heatmap-habit-fill) 50% 100%),
-    #111816;
+.heatmap-panel {
+  --heatmap-base: #111816;
+  --heatmap-ink: rgb(var(--accent-rgb));
+  --heatmap-stroke: rgb(226 240 235 / 8%);
+}
+
+:root[data-theme="light"] .heatmap-panel {
+  --heatmap-base: #eef3f1;
+  --heatmap-stroke: rgb(15 30 24 / 8%);
 }
 
 @supports (color: oklch(from red l c h)) {
-  .heatmap-cell {
-    --heatmap-task-ink: oklch(from rgb(var(--accent-rgb)) max(l, 0.8) calc(c * 1.15) h);
+  .heatmap-panel {
+    --heatmap-ink: oklch(from rgb(var(--accent-rgb)) max(l, 0.8) c h);
+  }
+
+  :root[data-theme="light"] .heatmap-panel {
+    --heatmap-ink: oklch(from rgb(var(--accent-rgb)) min(l, 0.52) c h);
   }
 }
 
-:root[data-theme="light"] .heatmap-cell {
-  --heatmap-task-regular-fill: rgb(var(--accent-rgb) / var(--task-alpha));
-  border-color: rgba(15, 30, 24, 0.06);
-  background:
-    linear-gradient(180deg, var(--heatmap-task-fill) 0 50%, var(--heatmap-habit-fill) 50% 100%),
-    #eef3f1;
-}
-
-.heatmap-cell.is-tasks-complete {
-  --heatmap-task-fill: #e6b94f;
-}
-
-.heatmap-cell.is-habits-complete {
-  --heatmap-habit-fill: #e6b94f;
-}
-
-.heatmap-cell.is-perfect-day {
-  border-color: #f4d58b;
-  background: #e6b94f;
-}
-
-:root[data-theme="light"] .heatmap-cell.is-perfect-day {
-  border-color: #b78317;
-  background: #e6b94f;
+.heatmap-cell,
+.heatmap-scale-step {
+  border-color: var(--heatmap-stroke);
+  background-color: color-mix(in oklab, var(--heatmap-base), var(--heatmap-ink) var(--heatmap-strength, 0%));
 }
 
 .heatmap-empty-cell {

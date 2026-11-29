@@ -1,10 +1,22 @@
 const WEEKDAY_LABELS = ["ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС"];
 const MONTH_LABELS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const COMPLETION_LEVELS = 12;
+
+function setCompletionTone(node, level) {
+  node.style.setProperty("--heatmap-strength", level ? `${12 + 8 * level}%` : "0%");
+}
 
 function createHeatmapView(ctx) {
   const compactQuery = typeof globalThis.matchMedia === "function" ? globalThis.matchMedia("(max-width: 680px)") : null;
   let inspectedDate = "";
   let range = "tracking";
+  const scale = ctx.els.heatmapGrid?.closest(".heatmap-panel")?.querySelector(".heatmap-scale");
+  scale?.replaceChildren(...Array.from({ length: COMPLETION_LEVELS }, (_, level) => {
+    const step = document.createElement("span");
+    step.className = "heatmap-scale-step";
+    setCompletionTone(step, level);
+    return step;
+  }));
   const rangeControls = ctx.els.heatmapGrid?.parentElement?.querySelector(".heatmap-range-toolbar");
   rangeControls?.querySelectorAll("[data-heatmap-range]").forEach((button) => {
     button.addEventListener("click", () => { range = button.dataset.heatmapRange; renderHeatmap(); });
@@ -46,8 +58,7 @@ function createHeatmapView(ctx) {
     inspectedDate = selected.dateKey;
     const dateInput = inspector.querySelector("input");
     dateInput.min = model.days[0].dateKey; dateInput.max = model.days.at(-1).dateKey; dateInput.value = inspectedDate;
-    const stats = ctx.statsForDate(inspectedDate);
-    inspector.querySelector("p").textContent = `${ctx.formatLongDate(inspectedDate)}: задачи ${stats.taskDone || 0} из ${stats.taskTotal || 0}, привычки ${stats.habitDone || 0} из ${stats.habitTotal || 0}${stats.habitFrozen ? `, заморожено ${stats.habitFrozen}` : ""}`;
+    inspector.querySelector("p").textContent = `${ctx.formatLongDate(inspectedDate)}: ${selected.summary}`;
 
     ctx.els.heatmapGrid.replaceChildren();
     ctx.els.heatmapGrid.style.setProperty("--heatmap-columns", model.columns);
@@ -120,13 +131,9 @@ function createHeatmapCell(model, day, tooltipNode, ctx) {
   cell.tabIndex = 0;
   cell.dataset.date = day.dateKey;
   cell.dataset.tooltip = day.tooltip;
-  cell.style.setProperty("--task-alpha", ctx.heatAlpha(day.taskPercent));
-  cell.style.setProperty("--habit-alpha", ctx.heatAlpha(day.habitPercent));
-  if (day.areTasksComplete) cell.classList.add("is-tasks-complete");
-  if (day.areHabitsComplete) cell.classList.add("is-habits-complete");
+  setCompletionTone(cell, day.completionLevel);
   if (day.isPerfectDay) cell.classList.add("is-perfect-day");
   if (day.habitFrozen) cell.classList.add("has-frozen-habit");
-  if (day.habitFrozen && day.habitTotal === 0) cell.classList.add("all-habits-frozen");
   cell.setAttribute("aria-label", day.tooltip);
   if (day.dateKey === model.activeDate) cell.classList.add("is-current");
   if (day.dateKey === ctx.todayKey?.()) { cell.classList.add("is-today"); cell.setAttribute("aria-current", "date"); }
@@ -148,21 +155,24 @@ function buildHeatmapModel({ activeDate, formatLongDate, parseDate, statsForDate
     const current = new Date(start);
     current.setDate(start.getDate() + i);
     const dateKey = toDateKey(current);
-    const stats = statsForDate(dateKey);
-    const areTasksComplete = stats.taskTotal > 0 && stats.taskDone === stats.taskTotal;
-    const areHabitsComplete = stats.habitTotal > 0 && stats.habitDone === stats.habitTotal;
-    const isPerfectDay = areTasksComplete && areHabitsComplete;
+    const { taskDone = 0, taskTotal = 0, habitDone = 0, habitTotal = 0, habitFrozen = 0 } = statsForDate(dateKey);
+    const done = taskDone + habitDone;
+    const total = taskTotal + habitTotal;
+    const completionPercent = total ? Math.floor(done * 100 / total) : null;
+    const completionLevel = done > 0 ? 1 + Math.floor(completionPercent / 10) : 0;
+    const isPerfectDay = completionPercent === 100;
+    const completion = total ? `Выполнено ${done} из ${total} · ${done && completionPercent === 0 ? "<1" : completionPercent}%` : "Ничего не запланировано";
+    const summary = `${completion} · задачи ${taskDone} из ${taskTotal}, привычки ${habitDone} из ${habitTotal}${habitFrozen ? `, заморожено ${habitFrozen}` : ""}${isPerfectDay ? " · Всё выполнено" : ""}`;
     days.push({
       dateKey,
-      areTasksComplete,
-      areHabitsComplete,
+      completionPercent,
+      completionLevel,
       isPerfectDay,
-      habitPercent: stats.habitPercent,
-      habitFrozen: stats.habitFrozen || 0,
-      habitTotal: stats.habitTotal || 0,
-      taskPercent: stats.taskPercent,
-      taskTotal: stats.taskTotal || 0,
-      tooltip: `${formatLongDate(dateKey)} (${dateKey}): задачи ${stats.taskDone || 0} из ${stats.taskTotal || 0}, привычки ${stats.habitDone || 0} из ${stats.habitTotal || 0}${stats.habitFrozen ? `, заморожено ${stats.habitFrozen}` : ""}${isPerfectDay ? " · Всё выполнено" : ""}`,
+      habitFrozen,
+      habitTotal,
+      taskTotal,
+      summary,
+      tooltip: `${formatLongDate(dateKey)} (${dateKey}): ${summary}`,
     });
   }
 

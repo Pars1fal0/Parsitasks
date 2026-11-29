@@ -148,7 +148,6 @@ function createAppUtils(options = {}) {
     formatWeekday: (key) => formatDate(key, { weekday: "short", day: "numeric" }),
     getMonthCalendarDates,
     getWeekDates,
-    heatAlpha: (percent) => (percent <= 0 ? "0" : percent < 35 ? "0.5" : percent < 70 ? "0.75" : percent < 100 ? "0.95" : "1"),
     minutesToTime,
     normalizeDateKey,
     parseDate,

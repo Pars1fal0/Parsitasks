@@ -80,10 +80,11 @@ const axePath = require.resolve("axe-core/axe.min.js");
         // The heatmap re-renders on resize, so read styles in one page task instead of through a possibly detached handle.
         const perfectColors = () => page.evaluate(() => [
           getComputedStyle(document.querySelector('.heatmap-cell[data-date="2026-09-06"]')).backgroundColor,
-          getComputedStyle(document.querySelector(".heatmap-legend-perfect"), "::before").backgroundColor,
+          getComputedStyle(document.querySelector(".heatmap-scale-step:last-child")).backgroundColor,
         ]);
         await page.waitForFunction(() => document.querySelector('.heatmap-cell[data-date="2026-09-06"]')?.isConnected);
-        assert.deepEqual(await perfectColors(), ["rgb(230, 185, 79)", "rgb(230, 185, 79)"]);
+        const [cellColor, scaleColor] = await perfectColors();
+        assert.equal(cellColor, scaleColor);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         await page.locator(".heatmap-panel").screenshot({ path: path.join(captures, `perfect-days-${theme}-${width}.png`) });
       }
@@ -190,7 +191,7 @@ const axePath = require.resolve("axe-core/axe.min.js");
       localStorage.setItem("rhythm-day-state-v1", JSON.stringify(state)); location.hash = "calendar/year";
     });
     await page.reload(); await page.locator("#activityCharts").waitFor({ state: "visible" });
-    assert.equal(await page.locator(".heatmap-cell.is-perfect-day").count(), 0, "empty days never earn a gold cell");
+    assert.equal(await page.locator(".heatmap-cell.is-perfect-day").count(), 0, "empty days never count as completed");
     assert.equal(await page.locator(".activity-chart-empty").count(), 2); assert.equal(await page.locator(".activity-chart-frame canvas").count(), 0);
     assert.deepEqual(errors, []);
     console.log(`calendar and activity charts ok; isolated screenshots: ${captures}`);

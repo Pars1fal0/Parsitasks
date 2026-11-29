@@ -19,7 +19,7 @@ import { isTaskDone, isTaskExcluded, taskScheduledOn } from "./queries.js";
 import { remoteAuth } from "./services.js";
 import { normalizeAccentPreference, normalizeBackupSchedule, normalizeDensityPreference, normalizeFirstDayOfWeek, normalizeNotificationSetting, normalizeRemoteSyncEnabled, normalizeThemePreference, normalizeTimeFormat } from "./settings.js";
 
-export let appUtils, addDays, cleanText, cleanTimeValue, createId, escapeHtml, formatLongDate, formatMonthLabel, formatShortDate, formatTime, formatWeekday, getMonthCalendarDates, getWeekDates, heatAlpha, minutesToTime, normalizeDateKey, parseDate, randomCategoryColor, timeToMinutes, toDateKey, toTimeValue, syncMetadataTracker, storage, initialStateLoad, settingsState, initialUiState, initialRoute, stateController, startupToday, storedActiveDate, storedToday, formSnapshots, overdueController, taskState;
+export let appUtils, addDays, cleanText, cleanTimeValue, createId, escapeHtml, formatLongDate, formatMonthLabel, formatShortDate, formatTime, formatWeekday, getMonthCalendarDates, getWeekDates, minutesToTime, normalizeDateKey, parseDate, randomCategoryColor, timeToMinutes, toDateKey, toTimeValue, syncMetadataTracker, storage, initialStateLoad, settingsState, initialUiState, initialRoute, stateController, startupToday, storedActiveDate, storedToday, formSnapshots, overdueController, taskState;
 
 export const SCHEMA_VERSION = documentState.SCHEMA_VERSION;
 export let todayKey, nowInTimeZone, dateAtTime;
@@ -49,7 +49,6 @@ export function setupState() {
     formatWeekday,
     getMonthCalendarDates,
     getWeekDates,
-    heatAlpha,
     minutesToTime,
     normalizeDateKey,
     parseDate,

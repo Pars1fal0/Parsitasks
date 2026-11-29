@@ -1,18 +1,23 @@
 const assert = require("node:assert/strict");
 const { buildHeatmapModel, visibleMonthSpans } = require("../app/src/calendar/heatmap-view.js");
-const { createAppUtils } = require("../app/src/core/app-utils.js");
 const { parseDateKey, toDateKey } = require("./test-utils.cjs");
+
+const modelDay = (stats) => buildHeatmapModel({ activeDate: "2026-10-28", formatLongDate: (date) => date,
+  parseDate: parseDateKey, statsForDate: () => stats, toDateKey, range: "tracking" }).days.at(-1);
 
 module.exports = [
   {
-    name: "heatmap makes substantial progress bright while keeping empty days muted",
+    name: "heatmap has a distinct shade at every 10 percent boundary without rounding up",
     fn() {
-      const { heatAlpha } = createAppUtils();
-      assert.equal(Number(heatAlpha(0)), 0);
-      assert.ok(Number(heatAlpha(80)) >= 0.9, "four of five tasks must look almost complete");
-      const values = [0, 20, 50, 80, 100].map((percent) => Number(heatAlpha(percent)));
-      assert.ok(values.every((value, index) => index === 0 || value > values[index - 1]));
-      assert.equal(values.at(-1), 1);
+      assert.equal(modelDay({ taskDone: 0, taskTotal: 10 }).completionLevel, 0);
+      const trace = modelDay({ taskDone: 1, taskTotal: 200 });
+      assert.equal(trace.completionLevel, 1);
+      assert.match(trace.tooltip, /<1%/);
+      for (let index = 1; index <= 10; index += 1) {
+        const boundary = index * 10;
+        assert.equal(modelDay({ taskDone: boundary - 1, taskTotal: 100 }).completionLevel, index);
+        assert.equal(modelDay({ taskDone: boundary, taskTotal: 100 }).completionLevel, index + 1);
+      }
     },
   },
   {
@@ -22,7 +27,7 @@ module.exports = [
         activeDate: "2026-06-30",
         formatLongDate: (dateKey) => `date ${dateKey}`,
         parseDate: parseDateKey,
-        statsForDate: () => ({ taskPercent: 50, taskDone: 4, taskTotal: 8, habitPercent: 50, habitDone: 1, habitTotal: 2 }),
+        statsForDate: () => ({ taskDone: 4, taskTotal: 8, habitDone: 1, habitTotal: 2 }),
         toDateKey,
       });
 
@@ -34,9 +39,8 @@ module.exports = [
       assert.equal(model.monthSpans.length, 12);
       assert.equal(model.monthSpans[0].label, "июл");
       assert.ok(model.monthSpans.every((item) => item.span >= 1));
-      assert.equal(model.days[0].tooltip, "date 2025-07-01 (2025-07-01): задачи 4 из 8, привычки 1 из 2");
-      assert.equal(model.days[0].taskPercent, 50);
-      assert.equal(model.days[0].habitPercent, 50);
+      assert.equal(model.days[0].tooltip, "date 2025-07-01 (2025-07-01): Выполнено 5 из 10 · 50% · задачи 4 из 8, привычки 1 из 2");
+      assert.equal(model.days[0].completionPercent, 50);
     },
   },
   {
@@ -70,43 +74,37 @@ module.exports = [
     },
   },
   {
-    name: "golden heatmap halves use exact completions and never count empty or frozen-only categories",
+    name: "heatmap combines counts, not percentages, and excludes frozen habits",
     fn() {
       const cases = [
-        [{ taskDone: 5, taskTotal: 5, habitDone: 1, habitTotal: 2 }, [true, false]],
-        [{ taskDone: 4, taskTotal: 5, habitDone: 2, habitTotal: 2 }, [false, true]],
-        [{ taskDone: 5, taskTotal: 5, habitDone: 2, habitTotal: 2 }, [true, true]],
-        [{ taskDone: 0, taskTotal: 0, habitDone: 0, habitTotal: 0 }, [false, false]],
-        [{ taskDone: 5, taskTotal: 5, habitDone: 0, habitTotal: 0, habitFrozen: 2 }, [true, false]],
-        [{ taskDone: 0, taskTotal: 0, habitDone: 2, habitTotal: 2 }, [false, true]],
-        [{ taskDone: 199, taskTotal: 200, habitDone: 199, habitTotal: 200 }, [false, false]],
+        [{ taskDone: 4, taskTotal: 5, habitDone: 1, habitTotal: 2 }, 71],
+        [{ taskDone: 0, taskTotal: 9, habitDone: 1, habitTotal: 1 }, 10],
+        [{ taskDone: 5, taskTotal: 5, habitDone: 2, habitTotal: 2 }, 100],
+        [{ taskDone: 0, taskTotal: 0, habitDone: 0, habitTotal: 0 }, null],
+        [{ taskDone: 5, taskTotal: 5, habitDone: 0, habitTotal: 0, habitFrozen: 2 }, 100],
+        [{ taskDone: 0, taskTotal: 0, habitDone: 2, habitTotal: 2 }, 100],
+        [{ taskDone: 199, taskTotal: 200, habitDone: 199, habitTotal: 200 }, 99],
       ];
       for (const [stats, expected] of cases) {
-        const day = buildHeatmapModel({ activeDate: "2026-10-28", formatLongDate: (date) => date,
-          parseDate: parseDateKey, statsForDate: () => ({ taskPercent: 100, habitPercent: 100, ...stats }), toDateKey }).days.at(-1);
-        assert.deepEqual([day.areTasksComplete, day.areHabitsComplete], expected);
-        assert.equal(day.isPerfectDay, expected.every(Boolean));
+        assert.equal(modelDay(stats).completionPercent, expected);
       }
     },
   },
   {
-    name: "marks a perfect day only when both tasks and habits are fully completed",
+    name: "marks 100 percent only when all scheduled items are completed",
     fn() {
       const cases = [
         { taskDone: 2, taskTotal: 2, habitDone: 3, habitTotal: 3, expected: true },
         { taskDone: 1, taskTotal: 2, habitDone: 3, habitTotal: 3, expected: false },
         { taskDone: 2, taskTotal: 2, habitDone: 2, habitTotal: 3, expected: false },
         { taskDone: 0, taskTotal: 0, habitDone: 0, habitTotal: 0, expected: false },
-        { taskDone: 0, taskTotal: 0, habitDone: 3, habitTotal: 3, expected: false },
-        { taskDone: 2, taskTotal: 2, habitDone: 0, habitTotal: 0, habitFrozen: 2, expected: false },
+        { taskDone: 0, taskTotal: 0, habitDone: 3, habitTotal: 3, expected: true },
+        { taskDone: 2, taskTotal: 2, habitDone: 0, habitTotal: 0, habitFrozen: 2, expected: true },
         { taskDone: 199, taskTotal: 200, habitDone: 3, habitTotal: 3, expected: false },
         { taskDone: 2, taskTotal: 2, habitDone: 199, habitTotal: 200, expected: false },
       ];
       for (const { expected, ...stats } of cases) {
-        const day = buildHeatmapModel({
-          activeDate: "2026-10-21", formatLongDate: (date) => date, parseDate: parseDateKey,
-          statsForDate: () => ({ taskPercent: 100, habitPercent: 100, ...stats }), toDateKey,
-        }).days.at(-1);
+        const day = modelDay(stats);
         assert.equal(day.isPerfectDay, expected, JSON.stringify(stats));
         assert.equal(day.tooltip.includes("Всё выполнено"), expected);
       }
