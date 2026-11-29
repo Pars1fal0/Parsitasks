@@ -58,10 +58,10 @@ const { _electron: electron } = require("playwright-core");
       assert.match(await page.locator("#weeklyTaskText").textContent(), /Выполнено 0 из 13/);
     }
     const calendarDay = page.locator('.heatmap-cell[data-date="2026-09-30"]');
-    assert.match(await calendarDay.getAttribute("aria-label"), /задачи 0 из 13, привычки 0 из 0/);
+    const completion = /Выполнено 0 из 13 · 0% · задачи 0 из 13, привычки 0 из 0/;
+    assert.match(await calendarDay.getAttribute("aria-label"), completion);
     await calendarDay.hover();
-    assert.match(await page.locator("[data-heatmap-tooltip]").innerText(), /задачи 0 из 13/);
-    assert.equal((await page.locator("[data-heatmap-tooltip]").innerText()).includes("%"), false);
+    assert.match(await page.locator("[data-heatmap-tooltip]").innerText(), completion);
     await capture("calendar-year-dark-390");
     await navigate("tasks");
     await page.locator("#globalSearchButton").click();
